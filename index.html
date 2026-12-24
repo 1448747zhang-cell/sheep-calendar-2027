@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2027 小羊日历 · 网页版</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    color: #4a3a30; min-height: 100vh; overflow-x: hidden;
+    background:
+      radial-gradient(900px 520px at 15% -5%, #fde8ef 0%, transparent 60%),
+      radial-gradient(820px 520px at 90% 0%, #dff0f7 0%, transparent 60%),
+      radial-gradient(760px 620px at 50% 115%, #eef6df 0%, transparent 60%),
+      linear-gradient(180deg, #fdfaf3, #f7efe2);
+  }
+  header { text-align: center; padding: 30px 16px 4px; }
+  header .sheep { width: 74px; height: 62px; vertical-align: middle; }
+  h1 { display: inline-block; vertical-align: middle; font-size: clamp(26px, 4.6vw, 40px);
+       letter-spacing: .04em; margin-left: 6px; }
+  .sub { color: #96806e; margin-top: 6px; font-size: 14px; }
+  .toolbar {
+    display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center;
+    margin: 18px auto 6px; padding: 10px 14px; width: fit-content; max-width: 94vw;
+    background: rgba(255,255,255,.5); border: 1px solid rgba(255,255,255,.75);
+    border-radius: 999px; box-shadow: 0 10px 30px rgba(140,110,85,.14);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
+  }
+  .toolbar button, .chip {
+    border: 1px solid rgba(150,128,110,.28); background: rgba(255,255,255,.72);
+    color: #5b4636; border-radius: 999px; padding: 7px 15px; font-size: 14px;
+    cursor: pointer; transition: all .18s ease; font-family: inherit;
+  }
+  .toolbar button:hover, .chip:hover { background: #fff; transform: translateY(-1px); }
+  .toolbar button.active { background: #4a3a30; color: #fff8ee; border-color: #4a3a30; }
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; justify-content: center;
+           max-width: 860px; margin: 12px auto 0; padding: 0 14px; }
+  .chip { padding: 6px 13px; font-size: 13px; }
+  .chip.active { background: #e58aa5; border-color: #e58aa5; color: #fff; font-weight: 600; }
+  #stage { position: relative; max-width: 980px; margin: 4px auto 0; padding: 0 12px; }
+  #gl { display: block; width: 100%; height: min(64vh, 640px); min-height: 420px;
+        cursor: grab; touch-action: none; }
+  #gl.dragging { cursor: grabbing; }
+  .hint { text-align: center; color: #a68d76; font-size: 13px; padding: 2px 16px 34px; }
+  #asmPanel { display: none; flex-wrap: wrap; gap: 10px; justify-content: center;
+    align-items: center; margin: 10px auto 2px; padding: 12px 18px; width: fit-content;
+    max-width: 94vw; background: rgba(255,255,255,.55);
+    border: 1px solid rgba(255,255,255,.8); border-radius: 22px;
+    box-shadow: 0 10px 30px rgba(140,110,85,.14);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); }
+  #asmPanel.show { display: flex; }
+  #asmPanel button { border: 1px solid rgba(150,128,110,.28); background: rgba(255,255,255,.78);
+    color: #5b4636; border-radius: 999px; padding: 7px 15px; font-size: 14px;
+    cursor: pointer; font-family: inherit; transition: all .18s ease; }
+  #asmPanel button:hover { background: #fff; transform: translateY(-1px); }
+  #asmPanel input[type=range] { width: min(300px, 62vw); accent-color: #e58aa5; cursor: pointer; }
+  #asmProgress { font-size: 14px; color: #7d6753; min-width: 128px; text-align: center; }
+  /* flat view */
+  #flat { display: none; max-width: 1080px; margin: 18px auto 44px; padding: 0 16px;
+          grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+  #flat.show { display: grid; }
+  .card { border-radius: 20px; padding: 18px 18px 14px; cursor: pointer;
+          border: 1px solid rgba(120,95,75,.16); box-shadow: 0 12px 28px rgba(140,110,85,.12);
+          transition: transform .18s ease, box-shadow .18s ease; }
+  .card:hover { transform: translateY(-4px); box-shadow: 0 20px 36px rgba(140,110,85,.18); }
+  .card h3 { font-size: 19px; } .card .cn { color: #96806e; font-size: 13px; margin: 2px 0 10px; }
+  .cal { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; gap: 3px 0; }
+  .cal span { font-size: 13px; line-height: 1.9; border-radius: 8px; }
+  .cal .wd { font-weight: 600; font-size: 12px; }
+  .cal .sun, .cal .sat { color: #d85c74; }
+  /* frosted glass modal */
+  #overlay { position: fixed; inset: 0; z-index: 50; display: none;
+             align-items: center; justify-content: center; padding: 20px;
+             background: rgba(90, 70, 55, .18); }
+  #overlay.show { display: flex; }
+  .glass {
+    width: min(480px, 94vw); border-radius: 28px; padding: 30px 34px 26px; position: relative;
+    background: linear-gradient(145deg, rgba(255,255,255,.62), rgba(255,255,255,.34));
+    border: 1px solid rgba(255,255,255,.85);
+    box-shadow: 0 30px 70px rgba(90,65,45,.28), inset 0 1px 0 rgba(255,255,255,.9);
+    -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);
+    animation: pop .32s cubic-bezier(.2, 1.4, .4, 1);
+  }
+  @keyframes pop { from { transform: scale(.88) translateY(16px); opacity: 0; }
+                   to   { transform: scale(1) translateY(0);     opacity: 1; } }
+  .glass .accent { position: absolute; inset: 0; border-radius: 28px; pointer-events: none;
+                   opacity: .38; }
+  .glass h2 { font-size: 30px; position: relative; }
+  .glass .cn { color: #7d6753; margin: 3px 0 18px; position: relative; }
+  .glass .cal { position: relative; gap: 5px 2px; }
+  .glass .cal span { font-size: 17px; line-height: 2.15; }
+  .glass .cal .wd { font-size: 14px; }
+  .glass .cal span.day:hover { background: rgba(255,255,255,.75); cursor: pointer; }
+  .glass .cal span.today { background: #e58aa5; color: #fff; font-weight: 700; }
+  .glass .nav { display: flex; justify-content: space-between; align-items: center;
+                margin-top: 20px; position: relative; }
+  .glass .nav button {
+    border: 1px solid rgba(255,255,255,.9); background: rgba(255,255,255,.55);
+    border-radius: 999px; padding: 8px 18px; font-size: 14px; cursor: pointer;
+    color: #5b4636; font-family: inherit; transition: background .18s; }
+  .glass .nav button:hover { background: rgba(255,255,255,.92); }
+  #closeBtn { position: absolute; top: 14px; right: 16px; width: 34px; height: 34px;
+    border-radius: 50%; border: 1px solid rgba(255,255,255,.9); z-index: 2;
+    background: rgba(255,255,255,.55); font-size: 16px; cursor: pointer; color: #5b4636; }
+  #closeBtn:hover { background: #fff; }
+  .glass { max-height: 92vh; overflow-y: auto; }
+  .cal span.day { position: relative; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; min-height: 44px; padding: 2px 0; }
+  .card .cal span.day { min-height: 34px; }
+  .cal span.day b { font-weight: 500; line-height: 1.25; }
+  .cal span.day i { font-style: normal; font-size: 10px; line-height: 1.25;
+    color: #c2546e; max-width: 100%; overflow: hidden; white-space: nowrap; }
+  .card .cal span.day i { font-size: 9px; }
+  .cal .badge { position: absolute; top: 1px; right: 2px; font-size: 9px;
+    line-height: 1.5; padding: 0 4px; border-radius: 6px; color: #fff; }
+  .cal .badge.rest { background: #e58aa5; }
+  .cal .badge.work { background: #9a8a7a; }
+  .cal .dot { position: absolute; bottom: 2px; width: 6px; height: 6px;
+    border-radius: 50%; background: #e8a13a; }
+  .cal .bell { position: absolute; bottom: 1px; right: 3px; font-size: 9px; }
+  .cal span.selected { background: rgba(255,255,255,.85);
+    box-shadow: inset 0 0 0 2px #e58aa5; }
+  .month-holidays { position: relative; margin-top: 14px; font-size: 13px;
+    color: #7d6753; line-height: 1.9; }
+  .month-holidays b { color: #c2546e; font-weight: 600; }
+  .editor { position: relative; margin-top: 16px; padding: 16px;
+    background: rgba(255,255,255,.45); border: 1px solid rgba(255,255,255,.8);
+    border-radius: 18px; }
+  .editor h3 { font-size: 16px; margin-bottom: 4px; }
+  .editor .info { font-size: 13px; color: #96806e; margin-bottom: 10px; }
+  .editor textarea { width: 100%; min-height: 58px; resize: vertical;
+    border: 1px solid rgba(150,128,110,.35); border-radius: 12px; padding: 9px 11px;
+    font-family: inherit; font-size: 14px; background: rgba(255,255,255,.8); color: #4a3a30; }
+  .editor .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  .editor input[type=time], .editor select {
+    border: 1px solid rgba(150,128,110,.35); border-radius: 999px; padding: 7px 11px;
+    font-family: inherit; font-size: 14px; background: rgba(255,255,255,.85); color: #4a3a30; }
+  .editor button, .list-panel button {
+    border: 1px solid rgba(255,255,255,.9); background: rgba(255,255,255,.6);
+    border-radius: 999px; padding: 8px 16px; font-size: 14px; cursor: pointer;
+    color: #5b4636; font-family: inherit; transition: background .18s; }
+  .editor button:hover, .list-panel button:hover { background: #fff; }
+  .editor button.primary { background: #e58aa5; border-color: #e58aa5; color: #fff; }
+  .my-list { position: relative; margin-top: 14px; font-size: 13.5px; line-height: 2; }
+  .my-list .item { display: flex; justify-content: space-between; gap: 10px;
+    align-items: center; border-bottom: 1px dashed rgba(150,128,110,.3); padding: 3px 0; }
+  .my-list .del { border: none; background: none; color: #c2546e; cursor: pointer;
+    font-size: 13px; font-family: inherit; white-space: nowrap; }
+  #toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(20px);
+    background: rgba(74,58,48,.92); color: #fff8ee; padding: 11px 22px; border-radius: 999px;
+    font-size: 14px; opacity: 0; pointer-events: none; transition: all .3s ease; z-index: 99; }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<header>
+  <svg class="sheep" viewBox="0 0 120 100" aria-hidden="true">
+    <ellipse cx="18" cy="58" rx="13" ry="10" fill="#f4b8cb"/>
+    <ellipse cx="102" cy="58" rx="13" ry="10" fill="#f4b8cb"/>
+    <g fill="#fffdf8" stroke="#e3d5c6" stroke-width="2">
+      <circle cx="34" cy="34" r="17"/><circle cx="58" cy="24" r="19"/>
+      <circle cx="83" cy="34" r="17"/><circle cx="46" cy="44" r="16"/>
+      <circle cx="72" cy="44" r="16"/>
+    </g>
+    <ellipse cx="59" cy="66" rx="27" ry="24" fill="#fff6ea" stroke="#e3d5c6" stroke-width="2"/>
+    <path d="M42 64 q5 5 10 0 M67 64 q5 5 10 0" stroke="#7a5c48" stroke-width="2.4"
+          fill="none" stroke-linecap="round"/>
+    <path d="M55 76 q4 4 9 0" stroke="#7a5c48" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+    <circle cx="40" cy="73" r="5" fill="#f8c3d4"/><circle cx="79" cy="73" r="5" fill="#f8c3d4"/>
+  </svg>
+  <h1>2027 小羊日历</h1>
+  <div class="sub">十二面体纸日历 · 网页版 — 鼠标拖动旋转，切换月份，点击弹出日历，还能自己组装</div>
+</header>
+
+<div class="toolbar">
+  <button id="view3d" class="active">3D 查看</button>
+  <button id="viewAsm">组装模式</button>
+  <button id="viewFlat">平面查看</button>
+  <button id="prevBtn">‹ 上一月</button>
+  <button id="nextBtn">下一月 ›</button>
+  <button id="spinBtn" class="active">自动旋转</button>
+  <button id="myBtn">我的备注/提醒</button>
+</div>
+<div class="chips" id="chips"></div>
+
+<div id="asmPanel">
+  <span id="asmProgress">已拼 0 / 11 块</span>
+  <input type="range" id="foldSlider" min="0" max="100" value="0" aria-label="折叠进度">
+  <button id="asmNext">拼下一块</button>
+  <button id="asmAuto">自动组装</button>
+  <button id="asmReset">拆开重拼</button>
+</div>
+<div id="stage"><canvas id="gl"></canvas></div>
+<div id="flat"></div>
+<div class="hint" id="hint">拖动可以旋转日历 · 点一个月份面，弹出磨砂玻璃日历 · 也可以用上面的按钮切换月份</div>
+
+<div id="overlay2" style="position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(90,70,55,.18)">
+  <div class="glass list-panel">
+    <button id="closeBtn2" aria-label="关闭" style="position:absolute;top:14px;right:16px;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.9);background:rgba(255,255,255,.55);font-size:16px;cursor:pointer;color:#5b4636;z-index:2">✕</button>
+    <h2>我的备注 / 提醒</h2>
+    <div class="cn">保存在这台设备的浏览器里；导出 .ics 可以导入手机/电脑系统日历，到点由系统提醒</div>
+    <div class="my-list" id="allList"></div>
+    <div class="nav">
+      <button id="exportIcs">导出全部提醒 (.ics)</button>
+      <button id="clearAll">清空</button>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+<div id="overlay">
+  <div class="glass" role="dialog" aria-modal="true">
+    <div class="accent" id="accent"></div>
+    <button id="closeBtn" aria-label="关闭">✕</button>
+    <h2 id="mTitle"></h2>
+    <div class="cn" id="mCn"></div>
+    <div class="cal" id="mCal"></div>
+    <div class="month-holidays" id="mHolidays"></div>
+    <div class="editor">
+      <h3 id="selTitle">点一个日期</h3>
+      <div class="info" id="selInfo">可以给这天写备注，并添加提醒</div>
+      <textarea id="noteText" placeholder="写点备注，比如：妈妈生日，订蛋糕…"></textarea>
+      <div class="row">
+        <label>提醒时间 <input type="time" id="remTime" value="09:00"></label>
+        <select id="remAdvance">
+          <option value="0">到点提醒</option>
+          <option value="10">提前10分钟</option>
+          <option value="60">提前1小时</option>
+          <option value="1440" selected>提前1天</option>
+          <option value="4320">提前3天</option>
+        </select>
+      </div>
+      <div class="row">
+        <button id="saveNote" class="primary">保存备注</button>
+        <button id="addReminder">添加提醒</button>
+        <button id="delNote">删除备注</button>
+      </div>
+    </div>
+    <div class="my-list" id="mList"></div>
+    <div class="nav">
+      <button id="mPrev">‹ 上一月</button>
+      <button id="mNext">下一月 ›</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const GEO = {"vertices_sketch_coords": [[-1.0, -0.3249196962329064, -1.3763819204711736], [-1.0, -1.3763819204711736, 0.3249196962329064], [-1.0, 1.3763819204711736, -0.3249196962329064], [-1.0, 0.3249196962329064, 1.3763819204711736], [1.0, -0.3249196962329064, -1.3763819204711736], [1.0, -1.3763819204711736, 0.3249196962329064], [1.0, 1.3763819204711736, -0.3249196962329064], [1.0, 0.3249196962329064, 1.3763819204711736], [2.2204460492503126e-17, -1.0514622242382674, -1.3763819204711736], [-0.6180339887498948, 0.85065080835204, -1.3763819204711736], [-1.618033988749895, -0.5257311121191336, -0.3249196962329063], [3.592757177872429e-17, -1.7013016167040798, -0.3249196962329064], [-0.6180339887498948, -0.85065080835204, 1.3763819204711736], [-1.618033988749895, 0.5257311121191336, 0.3249196962329063], [-3.592757177872429e-17, 1.7013016167040798, 0.3249196962329064], [0.6180339887498948, 0.85065080835204, -1.3763819204711736], [1.618033988749895, -0.5257311121191336, -0.3249196962329063], [-2.2204460492503126e-17, 1.0514622242382674, 1.3763819204711736], [0.6180339887498948, -0.85065080835204, 1.3763819204711736], [1.618033988749895, 0.5257311121191336, 0.3249196962329063]], "faces": [{"month": 4, "vertices": [4, 8, 0, 9, 15], "uvs": [[0.21492415263815046, 0.10762675772815056], [0.7850758473618493, 0.10762675772815045], [0.9612624104031495, 0.6498732422718494], [0.5, 0.985], [0.03873758959685053, 0.6498732422718495]]}, {"month": 5, "vertices": [1, 10, 0, 8, 11], "uvs": [[0.7850758473618493, 0.10762675772815045], [0.9612624104031495, 0.6498732422718494], [0.5, 0.985], [0.03873758959685053, 0.6498732422718495], [0.21492415263815046, 0.10762675772815056]]}, {"month": 3, "vertices": [10, 13, 2, 9, 0], "uvs": [[0.7850758473618493, 0.10762675772815045], [0.9612624104031495, 0.6498732422718494], [0.5, 0.985], [0.03873758959685053, 0.6498732422718495], [0.21492415263815046, 0.10762675772815056]]}, {"month": 11, "vertices": [1, 11, 5, 18, 12], "uvs": [[0.03873758959685053, 0.6498732422718495], [0.21492415263815046, 0.10762675772815056], [0.7850758473618493, 0.10762675772815045], [0.9612624104031495, 0.6498732422718494], [0.5, 0.985]]}, {"month": 2, "vertices": [17, 14, 2, 13, 3], "uvs": [[0.03873758959685053, 0.6498732422718495], [0.21492415263815046, 0.10762675772815056], [0.7850758473618493, 0.10762675772815045], [0.9612624104031495, 0.6498732422718494], [0.5, 0.985]]}, {"month": 6, "vertices": [1, 12, 3, 13, 10], "uvs": [[0.7850758473618493, 0.10762675772815045], [0.9612624104031495, 0.6498732422718494], [0.5, 0.985], [0.03873758959685053, 0.6498732422718495], [0.21492415263815046, 0.10762675772815056]]}, {"month": 7, "vertices": [15, 9, 2, 14, 6], "uvs": [[0.21492415263815046, 0.10762675772815056], [0.7850758473618493, 0.10762675772815045], [0.9612624104031495, 0.6498732422718494], [0.5, 0.985], [0.03873758959685053, 0.6498732422718495]]}, {"month": 9, "vertices": [11, 8, 4, 16, 5], "uvs": [[0.7850758473618493, 0.10762675772815045], [0.9612624104031495, 0.6498732422718494], [0.5, 0.985], [0.03873758959685053, 0.6498732422718495], [0.21492415263815046, 0.10762675772815056]]}, {"month": 8, "vertices": [19, 16, 4, 15, 6], "uvs": [[0.03873758959685053, 0.6498732422718495], [0.21492415263815046, 0.10762675772815056], [0.7850758473618493, 0.10762675772815045], [0.9612624104031495, 0.6498732422718494], [0.5, 0.985]]}, {"month": 1, "vertices": [7, 17, 3, 12, 18], "uvs": [[0.9612624104031495, 0.6498732422718494], [0.5, 0.985], [0.03873758959685053, 0.6498732422718495], [0.21492415263815046, 0.10762675772815056], [0.7850758473618493, 0.10762675772815045]]}, {"month": 10, "vertices": [7, 19, 6, 14, 17], "uvs": [[0.03873758959685053, 0.6498732422718495], [0.21492415263815046, 0.10762675772815056], [0.7850758473618493, 0.10762675772815045], [0.9612624104031495, 0.6498732422718494], [0.5, 0.985]]}, {"month": 12, "vertices": [16, 19, 7, 18, 5], "uvs": [[0.7850758473618493, 0.10762675772815045], [0.9612624104031495, 0.6498732422718494], [0.5, 0.985], [0.03873758959685053, 0.6498732422718495], [0.21492415263815046, 0.10762675772815056]]}]};
+const MONTHS = ["January","February","March","April","May","June",
+                "July","August","September","October","November","December"];
+const CN = ["一月","二月","三月","四月","五月","六月","七月","八月","九月","十月","十一月","十二月"];
+const COLORS = ["#f7e8c9","#f9d7e0","#dff0d8","#d7e9f5","#ecdff2","#fbf0c8",
+                "#d9efec","#fbe3e0","#e6e0f2","#d9ecf7","#e3f0dc","#f9dbe4"];
+const INK = "#4a3a30", PINK = "#d85c74", MUTED = "#96806e";
+
+/* ---------- 2027 中国节假日 ----------
+   法定放假/调休按国务院办公厅 2026-11-05 公布的 2027 年安排；
+   传统节日按农历换算。kind: legal=法定节日 festival=传统/常见节日 */
+const HOLIDAYS = {
+  "01-01": ["元旦"], "01-15": ["腊八节"], "01-30": ["小年(北)"], "01-31": ["小年(南)"],
+  "02-05": ["除夕"], "02-06": ["春节"], "02-20": ["元宵节"],
+  "03-08": ["妇女节"], "03-09": ["龙抬头"], "03-12": ["植树节"],
+  "04-05": ["清明节"],
+  "05-01": ["劳动节"], "05-04": ["青年节"], "05-09": ["母亲节"],
+  "06-01": ["儿童节"], "06-09": ["端午节"], "06-20": ["父亲节"],
+  "07-01": ["建党节"],
+  "08-01": ["建军节"], "08-08": ["七夕"], "08-16": ["中元节"],
+  "09-10": ["教师节"], "09-15": ["中秋节"],
+  "10-01": ["国庆节"], "10-08": ["重阳节"], "10-31": ["万圣节"],
+  "11-11": ["双十一"], "11-25": ["感恩节"],
+  "12-22": ["冬至"], "12-24": ["平安夜"], "12-25": ["圣诞节"],
+};
+/* 放假区间（含周末连休）与调休上班日 */
+const REST_RANGES = [
+  ["01-01","01-03","元旦假期"], ["02-05","02-13","春节假期"],
+  ["04-03","04-05","清明假期"], ["05-01","05-05","劳动节假期"],
+  ["06-09","06-09","端午假期"], ["09-15","09-15","中秋假期"],
+  ["10-01","10-07","国庆假期"],
+];
+const WORK_DAYS = { "01-31": "春节调休上班", "02-14": "春节调休上班",
+                    "05-08": "劳动节调休上班", "09-26": "国庆调休上班",
+                    "10-09": "国庆调休上班" };
+const REST_DAYS = {};
+for (const [a, b, name] of REST_RANGES) {
+  const d = new Date(`2027-${a}T00:00:00`), end = new Date(`2027-${b}T00:00:00`);
+  while (d <= end) {
+    REST_DAYS[`${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`] = name;
+    d.setDate(d.getDate() + 1);
+  }
+}
+const pad2 = n => String(n).padStart(2, "0");
+const dateKey = (m, d) => `2027-${pad2(m)}-${pad2(d)}`;
+const mmdd = key => key.slice(5);
+
+/* ---------- notes & reminders (localStorage) ---------- */
+const store = {
+  get(k, fallback) {
+    try { return JSON.parse(localStorage.getItem(k)) ?? fallback; }
+    catch { return fallback; }
+  },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+let notes = store.get("sheep2027-notes", {});          // {dateKey: text}
+let reminders = store.get("sheep2027-reminders", []);  // [{id,date,time,advance,text}]
+let selectedDate = null;
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2600);
+}
+const reminderTimers = {};
+function scheduleReminder(r) {
+  clearTimeout(reminderTimers[r.id]);
+  const when = new Date(`${r.date}T${r.time}:00`).getTime() - r.advance * 60000;
+  const delay = when - Date.now();
+  if (delay <= 0 || delay > 2147483647) return;
+  reminderTimers[r.id] = setTimeout(() => {
+    const title = `🐑 日历提醒：${r.text}`;
+    const body = `${r.date} ${r.time}${r.advance ? `（提前${r.advance >= 1440 ? r.advance/1440 + "天" : r.advance + "分钟"}）` : ""}`;
+    if ("Notification" in window && Notification.permission === "granted")
+      new Notification(title, { body });
+    toast(`${title} · ${body}`);
+  }, delay);
+}
+reminders.forEach(scheduleReminder);
+
+/* ---------- calendar data ---------- */
+function monthGrid(m) {           // m: 1..12, Sunday first
+  const first = new Date(2027, m - 1, 1).getDay();
+  const days = new Date(2027, m, 0).getDate();
+  const cells = [];
+  for (let i = 0; i < first; i++) cells.push(0);
+  for (let d = 1; d <= days; d++) cells.push(d);
+  return cells;
+}
+function calendarHTML(m) {
+  let h = ["Su","Mo","Tu","We","Th","Fr","Sa"]
+    .map((w, i) => `<span class="wd ${i===0?"sun":i===6?"sat":""}">${w}</span>`).join("");
+  monthGrid(m).forEach((d, i) => {
+    if (!d) { h += "<span></span>"; return; }
+    const key = dateKey(m, d), md = mmdd(key);
+    const cls = i % 7 === 0 ? "sun" : i % 7 === 6 ? "sat" : "";
+    const fest = (HOLIDAYS[md] || [])[0] || "";
+    const badge = REST_DAYS[md] ? '<em class="badge rest">休</em>'
+                : WORK_DAYS[md] ? '<em class="badge work">班</em>' : "";
+    const dot = notes[key] ? '<span class="dot"></span>' : "";
+    const bell = reminders.some(r => r.date === key) ? '<span class="bell">🔔</span>' : "";
+    const sel = selectedDate === key ? " selected" : "";
+    h += `<span class="day ${cls}${sel}" data-date="${key}" title="${fest || REST_DAYS[md] || WORK_DAYS[md] || ""}">`
+       + `<b>${d}</b>${fest ? `<i>${fest}</i>` : ""}${badge}${dot}${bell}</span>`;
+  });
+  return h;
+}
+function monthHolidayText(m) {
+  const items = [];
+  for (const [md, names] of Object.entries(HOLIDAYS))
+    if (Number(md.slice(0, 2)) === m)
+      items.push(`<b>${Number(md.slice(3))}日</b> ${names.join("、")}`);
+  for (const [a, b, name] of REST_RANGES)
+    if (Number(a.slice(0, 2)) === m)
+      items.push(`🏖 ${name}：${Number(a.slice(3))}日–${Number(b.slice(3))}日放假`);
+  for (const [md, name] of Object.entries(WORK_DAYS))
+    if (Number(md.slice(0, 2)) === m)
+      items.push(`💼 ${Number(md.slice(3))}日 ${name}`);
+  return items.length ? items.join("　") : "本月没有节假日";
+}
+
+/* ---------- face textures (drawn like the paper net) ---------- */
+function makeTexture(m) {
+  const S = 720, c = document.createElement("canvas");
+  c.width = c.height = S;
+  const x = c.getContext("2d"), cx = S/2, cy = S/2;
+  x.fillStyle = COLORS[m-1]; x.fillRect(0, 0, S, S);
+  x.beginPath();
+  for (let i = 0; i < 5; i++) {
+    const a = Math.PI/2 - i * 2*Math.PI/5, R = S*0.470;
+    const px = cx + R*Math.cos(a), py = cy - R*Math.sin(a);
+    i ? x.lineTo(px, py) : x.moveTo(px, py);
+  }
+  x.closePath();
+  x.strokeStyle = "rgba(120,95,75,.65)"; x.lineWidth = 4; x.stroke();
+  x.textAlign = "center"; x.textBaseline = "middle";
+  x.fillStyle = INK;
+  x.font = `700 ${MONTHS[m-1].length > 7 ? 43 : 48}px Georgia, "Noto Serif CJK SC", serif`;
+  x.fillText(`${MONTHS[m-1]} 2027`, cx, cy - 218);
+  x.fillStyle = MUTED; x.font = "32px sans-serif";
+  x.fillText(CN[m-1], cx, cy - 162);
+  const colx = i => cx + (i - 3) * 61;
+  x.font = "29px sans-serif";
+  ["Su","Mo","Tu","We","Th","Fr","Sa"].forEach((w, i) => {
+    x.fillStyle = (i === 0 || i === 6) ? PINK : INK;
+    x.fillText(w, colx(i), cy - 104);
+  });
+  x.font = "31px sans-serif";
+  monthGrid(m).forEach((d, i) => {
+    if (!d) return;
+    const px = colx(i % 7), py = cy - 52 + Math.floor(i / 7) * 53;
+    x.fillStyle = (i % 7 === 0 || i % 7 === 6) ? PINK : INK;
+    x.fillText(String(d), px, py);
+    const md = `${pad2(m)}-${pad2(d)}`;
+    const fest = (HOLIDAYS[md] || [])[0];
+    if (fest) {
+      x.fillStyle = "#c2546e"; x.font = "15px sans-serif";
+      x.fillText(fest.replace(/\(.*\)/, ""), px, py + 21);
+      x.font = "31px sans-serif";
+    } else if (REST_DAYS[md] || WORK_DAYS[md]) {
+      x.fillStyle = REST_DAYS[md] ? "#e58aa5" : "#9a8a7a";
+      x.font = "14px sans-serif";
+      x.fillText(REST_DAYS[md] ? "休" : "班", px + 19, py - 13);
+      x.font = "31px sans-serif";
+    }
+  });
+  return c;
+}
+const textures = {};
+for (let m = 1; m <= 12; m++) textures[m] = makeTexture(m);
+
+/* ---------- geometry ---------- */
+const V = GEO.vertices_sketch_coords;
+const sub = (a,b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+const dot = (a,b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+const cross = (a,b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+const norm = a => { const l = Math.hypot(...a) || 1; return a.map(v => v/l); };
+const faces = GEO.faces.map(f => {
+  const pts = f.vertices.map(i => V[i]);
+  const center = [0,1,2].map(k => pts.reduce((s,p) => s + p[k], 0) / 5);
+  let n = norm(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0])));
+  if (dot(n, center) < 0) n = n.map(v => -v);
+  const upIdx = f.uvs.indexOf(f.uvs.reduce((a,b) => b[1] > a[1] ? b : a));
+  return { month: f.month, idx: f.vertices, uvs: f.uvs, center, normal: n,
+           up: norm(sub(pts[upIdx], center)) };
+});
+const faceOfMonth = m => faces.find(f => f.month === m);
+
+/* ---------- assembly folding tree (BFS from January) ---------- */
+const rotVec = (v, a, b, ang) => {
+  const ax = norm(sub(b, a)), c = Math.cos(ang), s = Math.sin(ang);
+  const cr = cross(ax, v), d = dot(ax, v);
+  return v.map((val, i) => val*c + cr[i]*s + ax[i]*d*(1-c));
+};
+const rotLine = (p, a, b, ang) => {
+  const r = rotVec(sub(p, a), a, b, ang);
+  return [a[0]+r[0], a[1]+r[1], a[2]+r[2]];
+};
+(function buildTree() {
+  const jan = faceOfMonth(1);
+  jan.parent = null; jan.fold = 1;
+  const order = [jan]; jan.seen = true;
+  for (const f of order) {
+    for (const g of faces) {
+      if (g.seen) continue;
+      const shared = f.idx.filter(i => g.idx.includes(i));
+      if (shared.length === 2) {
+        g.seen = true; g.parent = f; g.edge = shared; g.fold = 1;
+        const ang = Math.acos(Math.max(-1, Math.min(1, dot(g.normal, f.normal))));
+        g.unfoldAng = ang;
+        const a = V[shared[0]], b = V[shared[1]];
+        const d1 = dot(rotVec(g.normal, a, b, ang), f.normal);
+        const d2 = dot(rotVec(g.normal, a, b, -ang), f.normal);
+        g.sign = d1 > d2 ? 1 : -1;
+        order.push(g);
+      }
+    }
+  }
+  window.__asmOrder = order;
+})();
+const asmOrder = window.__asmOrder;
+function foldPoint(f, p) {
+  if (!f.parent) return p;
+  const ang = f.unfoldAng * f.sign * (1 - f.fold);
+  return foldPoint(f.parent, rotLine(p, V[f.edge[0]], V[f.edge[1]], ang));
+}
+function foldNormal(f) {
+  if (!f.parent) return f.normal;
+  const ang = f.unfoldAng * f.sign * (1 - f.fold);
+  const n = rotVec(f.normal, V[f.edge[0]], V[f.edge[1]], ang);
+  // apply ancestors' rotations to the vector
+  let g = f.parent, v = n;
+  while (g && g.parent) {
+    v = rotVec(v, V[g.edge[0]], V[g.edge[1]], g.unfoldAng * g.sign * (1 - g.fold));
+    g = g.parent;
+  }
+  return norm(v);
+}
+let mode = "3d";   // "3d" | "asm" | "flat"
+
+/* ---------- state & camera ---------- */
+let az = 22*Math.PI/180, el = 17*Math.PI/180, roll = 0;
+let currentMonth = 1, modalMonth = 1, autoSpin = true, anim = null;
+const canvas = document.getElementById("gl"), ctx = canvas.getContext("2d");
+let W = 0, H = 0, hitFaces = [], hoverMonth = 0;
+
+function cameraBasis() {
+  const d = [Math.sin(az)*Math.cos(el), Math.sin(el), Math.cos(az)*Math.cos(el)];
+  let x0 = cross([0,1,0], d);
+  if (Math.hypot(...x0) < 1e-4) x0 = [1,0,0];
+  x0 = norm(x0);
+  const y0 = cross(d, x0);
+  const cr = Math.cos(roll), sr = Math.sin(roll);
+  const x = x0.map((v,i) => v*cr + y0[i]*sr);
+  const y = x0.map((v,i) => -v*sr + y0[i]*cr);
+  return { d, x, y };
+}
+function project(p, basis, scalePx) {
+  const X = dot(p, basis.x), Y = dot(p, basis.y), Z = dot(p, basis.d);
+  const focal = 7, k = scalePx * focal / (focal - Z);
+  return [W/2 + X*k, H/2 - Y*k, Z];
+}
+
+/* affine-warp one texture triangle onto the screen */
+function drawTri(tex, s0, s1, s2, d0, d1, d2) {
+  const den = (s1[0]-s0[0])*(s2[1]-s0[1]) - (s2[0]-s0[0])*(s1[1]-s0[1]);
+  if (Math.abs(den) < 1e-6) return;
+  const a = ((d1[0]-d0[0])*(s2[1]-s0[1]) - (d2[0]-d0[0])*(s1[1]-s0[1])) / den;
+  const b = ((d2[0]-d0[0])*(s1[0]-s0[0]) - (d1[0]-d0[0])*(s2[0]-s0[0])) / den;
+  const c = ((d1[1]-d0[1])*(s2[1]-s0[1]) - (d2[1]-d0[1])*(s1[1]-s0[1])) / den;
+  const e = ((d2[1]-d0[1])*(s1[0]-s0[0]) - (d1[1]-d0[1])*(s2[0]-s0[0])) / den;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(d0[0], d0[1]); ctx.lineTo(d1[0], d1[1]); ctx.lineTo(d2[0], d2[1]);
+  ctx.closePath(); ctx.clip();
+  ctx.setTransform(a, c, b, e, d0[0] - a*s0[0] - b*s0[1], d0[1] - c*s0[0] - e*s0[1]);
+  ctx.drawImage(tex, 0, 0);
+  ctx.restore();
+}
+
+function draw() {
+  const basis = cameraBasis();
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.clearRect(0, 0, W, H);
+  // soft ground shadow (assembled model only)
+  if (mode !== "asm") {
+    const sh = ctx.createRadialGradient(W/2, H*0.90, 10, W/2, H*0.90, Math.min(W,H)*0.42);
+    sh.addColorStop(0, "rgba(120,95,80,.34)"); sh.addColorStop(1, "rgba(120,95,80,0)");
+    ctx.fillStyle = sh;
+    ctx.beginPath();
+    ctx.ellipse(W/2, H*0.90, Math.min(W,H)*0.42, Math.min(W,H)*0.075, 0, 0, 7);
+    ctx.fill();
+  }
+  const light = norm([-0.45, 0.75, 0.85]);
+  // current (possibly half-folded) geometry
+  const geom = faces.map(f => ({
+    f,
+    pts3: f.idx.map(i => foldPoint(f, V[i])),
+    cen3: foldPoint(f, f.center),
+    n3: foldNormal(f),
+  }));
+  let scalePx = Math.min(W, H) * 0.235;
+  if (mode === "asm") {
+    const cenAvg = [0,1,2].map(k =>
+      geom.reduce((sum, g) => sum + g.cen3[k], 0) / geom.length);
+    for (const g of geom) {
+      g.pts3 = g.pts3.map(p => sub(p, cenAvg));
+      g.cen3 = sub(g.cen3, cenAvg);
+    }
+    const raw = geom.flatMap(g => g.pts3.map(p =>
+      [dot(p, basis.x), dot(p, basis.y)]));
+    const xs = raw.map(p => p[0]), ys = raw.map(p => p[1]);
+    const bw = Math.max(...xs) - Math.min(...xs);
+    const bh = Math.max(...ys) - Math.min(...ys);
+    scalePx = Math.min(W * 0.94 / bw, H * 0.94 / bh);
+  }
+  const order = geom.sort((a,b) => dot(a.cen3, basis.d) - dot(b.cen3, basis.d));
+  hitFaces = [];
+  for (const g of order) {
+    const f = g.f;
+    const facing = dot(g.n3, basis.d) > 0.02;
+    if (!facing && mode !== "asm") continue;
+    if (!facing) {
+      // paper back side in assembly mode: plain pastel + month label, still clickable
+      const pts = g.pts3.map(p => project(p, basis, scalePx));
+      const cen = project(g.cen3, basis, scalePx);
+      ctx.beginPath();
+      pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+      ctx.closePath();
+      ctx.fillStyle = COLORS[f.month - 1]; ctx.fill();
+      ctx.fillStyle = "rgba(120,95,75,.18)"; ctx.fill();
+      const available = f.parent && f.fold < 0.5 && f.parent.fold > 0.99;
+      if (available) {
+        const pulse = 0.16 + 0.13 * Math.sin(performance.now() / 280);
+        ctx.fillStyle = `rgba(229,138,165,${pulse})`; ctx.fill();
+      }
+      ctx.strokeStyle = available ? "#d85c74" : "rgba(110,88,70,.9)";
+      ctx.lineWidth = available ? 3.2 : Math.max(1.4, Math.min(W,H)/420);
+      ctx.stroke();
+      ctx.fillStyle = "rgba(90,70,55,.75)";
+      ctx.font = `600 ${Math.max(13, Math.min(W,H)/34)}px sans-serif`;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(`${f.month}月`, cen[0], cen[1]);
+      hitFaces.push({ month: f.month, pts });
+      continue;
+    }
+    const tex = textures[f.month], S = tex.width;
+    const pts = g.pts3.map(p => project(p, basis, scalePx));
+    const cen = project(g.cen3, basis, scalePx);
+    const uvPx = f.uvs.map(([u,v]) => [u*S, (1-v)*S]);
+    for (let k = 0; k < 5; k++) {
+      const k2 = (k + 1) % 5;
+      drawTri(tex, [S/2,S/2], uvPx[k], uvPx[k2], cen, pts[k], pts[k2]);
+    }
+    const shade = 0.87 + 0.20 * Math.max(0, dot(g.n3, light));
+    ctx.beginPath();
+    pts.forEach((p,i) => i ? ctx.lineTo(p[0],p[1]) : ctx.moveTo(p[0],p[1]));
+    ctx.closePath();
+    if (shade < 1) { ctx.fillStyle = `rgba(80,60,45,${(1-shade)*0.55})`; ctx.fill(); }
+    if (f.month === hoverMonth) { ctx.fillStyle = "rgba(255,255,255,.20)"; ctx.fill(); }
+    const available = mode === "asm" && f.parent && f.fold < 0.5
+                      && f.parent.fold > 0.99;
+    if (available) {
+      const pulse = 0.16 + 0.13 * Math.sin(performance.now() / 280);
+      ctx.fillStyle = `rgba(229,138,165,${pulse})`; ctx.fill();
+    }
+    ctx.strokeStyle = available ? "#d85c74" : "rgba(110,88,70,.9)";
+    ctx.lineWidth = available ? 3.2 : Math.max(1.4, Math.min(W,H)/420);
+    ctx.stroke();
+    hitFaces.push({ month: f.month, pts });
+  }
+}
+
+function resize() {
+  const r = canvas.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+  canvas.width = r.width * dpr; canvas.height = r.height * dpr;
+  W = canvas.width; H = canvas.height;
+  draw();
+}
+addEventListener("resize", resize);
+
+/* ---------- interaction ---------- */
+const wrapPi = a => Math.atan2(Math.sin(a), Math.cos(a));
+function animateTo(tAz, tEl, tRoll) {
+  anim = { t0: performance.now(), dur: 750,
+           from: [az, el, roll],
+           to: [az + wrapPi(tAz - az), tEl, roll + wrapPi(tRoll - roll)] };
+}
+function switchToMonth(m) {
+  currentMonth = ((m - 1) % 12 + 12) % 12 + 1;
+  const f = faceOfMonth(currentMonth), n = f.normal;
+  const tEl = Math.asin(Math.max(-1, Math.min(1, n[1])));
+  const tAz = Math.atan2(n[0], n[2]);
+  // roll so the month's top vertex points up on screen
+  const save = [az, el, roll]; az = tAz; el = tEl; roll = 0;
+  const b = cameraBasis();
+  const ux = dot(f.up, b.x), uy = dot(f.up, b.y);
+  const tRoll = Math.atan2(-ux, uy);
+  [az, el, roll] = save;
+  animateTo(tAz, tEl, tRoll);
+  document.querySelectorAll(".chip").forEach((c,i) =>
+    c.classList.toggle("active", i + 1 === currentMonth));
+}
+function pointInPoly(x, y, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i], [xj, yj] = pts[j];
+    if ((yi > y) !== (yj > y) && x < (xj-xi)*(y-yi)/(yj-yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function faceAt(clientX, clientY) {
+  const r = canvas.getBoundingClientRect(), dpr = canvas.width / r.width;
+  const x = (clientX - r.left) * dpr, y = (clientY - r.top) * dpr;
+  for (let i = hitFaces.length - 1; i >= 0; i--)
+    if (pointInPoly(x, y, hitFaces[i].pts)) return hitFaces[i].month;
+  return 0;
+}
+let drag = null, azVel = 0, elVel = 0;
+canvas.addEventListener("pointerdown", e => {
+  drag = { x: e.clientX, y: e.clientY, az, el, moved: 0, lx: e.clientX, ly: e.clientY };
+  azVel = elVel = 0;
+  anim = null; canvas.classList.add("dragging");
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener("pointermove", e => {
+  if (drag) {
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag.moved = Math.max(drag.moved, Math.hypot(dx, dy));
+    azVel = -(e.clientX - drag.lx) * 0.008;
+    elVel = (e.clientY - drag.ly) * 0.008;
+    drag.lx = e.clientX; drag.ly = e.clientY;
+    az = drag.az - dx * 0.008;
+    el = Math.max(-1.35, Math.min(1.35, drag.el + dy * 0.008));
+    roll *= 0.92;
+    draw();
+  } else {
+    const m = faceAt(e.clientX, e.clientY);
+    if (m !== hoverMonth) { hoverMonth = m; canvas.style.cursor = m ? "pointer" : "grab"; draw(); }
+  }
+});
+canvas.addEventListener("pointerup", e => {
+  canvas.classList.remove("dragging");
+  if (drag && drag.moved < 6) {
+    azVel = elVel = 0;
+    const m = faceAt(e.clientX, e.clientY);
+    if (m) {
+      if (mode === "asm" && !asmComplete()) foldOne(faceOfMonth(m));
+      else openModal(m);
+    }
+  }
+  drag = null;
+});
+
+/* ---------- frosted glass modal ---------- */
+const overlay = document.getElementById("overlay");
+function refreshCalendars() {
+  document.getElementById("mCal").innerHTML = calendarHTML(modalMonth);
+  buildFlat();
+  renderMonthList(); renderAllList();
+}
+function selectDate(key) {
+  selectedDate = key;
+  const [, mm, dd] = key.split("-").map(Number);
+  const md = mmdd(key);
+  const fest = (HOLIDAYS[md] || []).join("、");
+  const rest = REST_DAYS[md], work = WORK_DAYS[md];
+  document.getElementById("selTitle").textContent =
+    `2027年${mm}月${dd}日${fest ? " · " + fest : ""}`;
+  document.getElementById("selInfo").textContent =
+    [rest ? `🏖 ${rest}（放假）` : "", work ? `💼 ${work}` : "",
+     fest && !rest ? "传统/常见节日" : ""].filter(Boolean).join("　")
+    || "普通日子，可以写备注、加提醒";
+  document.getElementById("noteText").value = notes[key] || "";
+  document.getElementById("mCal").innerHTML = calendarHTML(modalMonth);
+}
+function openModal(m) {
+  modalMonth = ((m - 1) % 12 + 12) % 12 + 1;
+  document.getElementById("mTitle").textContent = `${MONTHS[modalMonth-1]} 2027`;
+  document.getElementById("mCn").textContent = `2027年 · ${CN[modalMonth-1]} · 点日期可写备注/加提醒`;
+  document.getElementById("accent").style.background =
+    `linear-gradient(150deg, ${COLORS[modalMonth-1]}, transparent 75%)`;
+  document.getElementById("mHolidays").innerHTML = monthHolidayText(modalMonth);
+  const firstFest = Object.keys(HOLIDAYS)
+    .find(md => Number(md.slice(0, 2)) === modalMonth);
+  selectDate(selectedDate && Number(selectedDate.slice(5, 7)) === modalMonth
+    ? selectedDate
+    : firstFest ? `2027-${firstFest}` : dateKey(modalMonth, 1));
+  renderMonthList();
+  overlay.classList.add("show");
+}
+document.getElementById("mCal").addEventListener("click", e => {
+  const cell = e.target.closest(".day");
+  if (cell) selectDate(cell.dataset.date);
+});
+document.getElementById("saveNote").onclick = () => {
+  if (!selectedDate) return;
+  const text = document.getElementById("noteText").value.trim();
+  if (text) notes[selectedDate] = text; else delete notes[selectedDate];
+  store.set("sheep2027-notes", notes);
+  refreshCalendars();
+  toast(text ? `备注已保存：${selectedDate}` : "备注已删除");
+};
+document.getElementById("delNote").onclick = () => {
+  if (!selectedDate) return;
+  delete notes[selectedDate];
+  store.set("sheep2027-notes", notes);
+  document.getElementById("noteText").value = "";
+  refreshCalendars(); toast("备注已删除");
+};
+document.getElementById("addReminder").onclick = async () => {
+  if (!selectedDate) return;
+  const time = document.getElementById("remTime").value || "09:00";
+  const advance = Number(document.getElementById("remAdvance").value);
+  const note = document.getElementById("noteText").value.trim();
+  const fest = (HOLIDAYS[mmdd(selectedDate)] || [])[0];
+  const r = { id: Date.now(), date: selectedDate, time, advance,
+              text: note || fest || "日历提醒" };
+  reminders.push(r);
+  store.set("sheep2027-reminders", reminders);
+  if (note && !notes[selectedDate]) {
+    notes[selectedDate] = note;
+    store.set("sheep2027-notes", notes);
+  }
+  scheduleReminder(r);
+  if ("Notification" in window && Notification.permission === "default") {
+    try { await Notification.requestPermission(); } catch {}
+  }
+  refreshCalendars();
+  toast(`提醒已添加：${r.date} ${r.time}${advance ? "，提前" + (advance >= 1440 ? advance/1440 + "天" : advance + "分钟") : ""}（页面开着时弹出；想关掉页面也能提醒，导出 .ics 到系统日历）`);
+};
+function advanceText(a) {
+  return a === 0 ? "到点" : a >= 1440 ? `提前${a/1440}天` : `提前${a}分钟`;
+}
+function listHTML(filterMonth) {
+  const items = [];
+  for (const [date, text] of Object.entries(notes).sort())
+    if (!filterMonth || Number(date.slice(5, 7)) === filterMonth)
+      items.push({ date, html: `📝 ${date} ${text}`,
+                   del: `data-del-note="${date}"` });
+  for (const r of [...reminders].sort((a,b) => (a.date+a.time).localeCompare(b.date+b.time)))
+    if (!filterMonth || Number(r.date.slice(5, 7)) === filterMonth)
+      items.push({ date: r.date,
+        html: `🔔 ${r.date} ${r.time}（${advanceText(r.advance)}）${r.text}`,
+        del: `data-del-rem="${r.id}"` });
+  if (!items.length)
+    return filterMonth ? "" : '<div style="color:#96806e">还没有备注或提醒，点任意日期添加吧</div>';
+  return items.sort((a,b) => a.date.localeCompare(b.date))
+    .map(it => `<div class="item"><span>${it.html}</span>`
+             + `<button class="del" ${it.del}>删除</button></div>`).join("");
+}
+function renderMonthList() {
+  document.getElementById("mList").innerHTML = listHTML(modalMonth);
+}
+function renderAllList() {
+  document.getElementById("allList").innerHTML = listHTML(0);
+}
+document.addEventListener("click", e => {
+  const dn = e.target.dataset && e.target.dataset.delNote;
+  const dr = e.target.dataset && e.target.dataset.delRem;
+  if (dn) {
+    delete notes[dn]; store.set("sheep2027-notes", notes);
+    if (selectedDate === dn) document.getElementById("noteText").value = "";
+    refreshCalendars(); toast("备注已删除");
+  }
+  if (dr) {
+    reminders = reminders.filter(r => r.id !== Number(dr));
+    store.set("sheep2027-reminders", reminders);
+    clearTimeout(reminderTimers[dr]);
+    refreshCalendars(); toast("提醒已删除");
+  }
+});
+const overlay2 = document.getElementById("overlay2");
+document.getElementById("myBtn").onclick = () => {
+  renderAllList(); overlay2.style.display = "flex";
+};
+document.getElementById("closeBtn2").onclick = () => overlay2.style.display = "none";
+overlay2.addEventListener("click", e => {
+  if (e.target === overlay2) overlay2.style.display = "none";
+});
+document.getElementById("clearAll").onclick = () => {
+  notes = {}; reminders = [];
+  store.set("sheep2027-notes", notes);
+  store.set("sheep2027-reminders", reminders);
+  Object.values(reminderTimers).forEach(clearTimeout);
+  refreshCalendars(); toast("已清空全部备注和提醒");
+};
+document.getElementById("exportIcs").onclick = () => {
+  if (!reminders.length) { toast("还没有提醒，先添加一个吧"); return; }
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
+  const events = reminders.map(r => {
+    const dt = `${r.date.replace(/-/g, "")}T${r.time.replace(":", "")}00`;
+    return ["BEGIN:VEVENT", `UID:sheep2027-${r.id}@calendar`,
+      `DTSTAMP:${stamp}`, `DTSTART:${dt}`, `SUMMARY:🐑 ${r.text}`,
+      "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${r.text}`,
+      `TRIGGER:-PT${r.advance}M`, "END:VALARM", "END:VEVENT"].join("\r\n");
+  });
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0",
+    "PRODID:-//2027 Sheep Calendar//CN", ...events, "END:VCALENDAR"].join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
+  a.download = "2027小羊日历提醒.ics";
+  a.click(); URL.revokeObjectURL(a.href);
+  toast("已导出 .ics，导入手机/电脑日历即可到点提醒");
+};
+function closeModal() { overlay.classList.remove("show"); }
+document.getElementById("closeBtn").onclick = closeModal;
+overlay.addEventListener("click", e => { if (e.target === overlay) closeModal(); });
+document.getElementById("mPrev").onclick = () => { openModal(modalMonth - 1); switchToMonth(modalMonth); };
+document.getElementById("mNext").onclick = () => { openModal(modalMonth + 1); switchToMonth(modalMonth); };
+addEventListener("keydown", e => {
+  if (e.key === "Escape") closeModal();
+  if (e.key === "ArrowLeft") switchToMonth(currentMonth - 1);
+  if (e.key === "ArrowRight") switchToMonth(currentMonth + 1);
+});
+
+/* ---------- controls & flat view ---------- */
+const chips = document.getElementById("chips");
+for (let m = 1; m <= 12; m++) {
+  const b = document.createElement("button");
+  b.className = "chip" + (m === 1 ? " active" : "");
+  b.textContent = `${m}月`;
+  b.onclick = () => switchToMonth(m);
+  chips.appendChild(b);
+}
+document.getElementById("prevBtn").onclick = () => switchToMonth(currentMonth - 1);
+document.getElementById("nextBtn").onclick = () => switchToMonth(currentMonth + 1);
+const spinBtn = document.getElementById("spinBtn");
+spinBtn.onclick = () => { autoSpin = !autoSpin; spinBtn.classList.toggle("active", autoSpin); };
+
+const flat = document.getElementById("flat");
+function buildFlat() {
+  flat.innerHTML = "";
+  for (let m = 1; m <= 12; m++) {
+    const card = document.createElement("div");
+    card.className = "card"; card.style.background = COLORS[m-1];
+    card.innerHTML = `<h3>${MONTHS[m-1]} 2027</h3><div class="cn">${CN[m-1]}</div>
+                      <div class="cal">${calendarHTML(m)}</div>`;
+    card.onclick = () => openModal(m);
+    flat.appendChild(card);
+  }
+}
+buildFlat();
+const stage = document.getElementById("stage"), hint = document.getElementById("hint");
+const chipsEl = document.getElementById("chips");
+const asmPanel = document.getElementById("asmPanel");
+const asmProgress = document.getElementById("asmProgress");
+const foldSlider = document.getElementById("foldSlider");
+const v3 = document.getElementById("view3d"), vF = document.getElementById("viewFlat");
+const vA = document.getElementById("viewAsm");
+let foldAnims = [], asmTimer = null;
+const asmComplete = () => asmOrder.every(f => f.fold > 0.99);
+function updateAsmUI() {
+  const done = asmOrder.filter(f => f.parent && f.fold > 0.99).length;
+  asmProgress.textContent = asmComplete()
+    ? "🎉 组装完成！点任意月份看日历"
+    : `已拼 ${done} / 11 块 · 点粉色闪烁的面拼上`;
+  const avg = asmOrder.filter(f => f.parent)
+    .reduce((sum, f) => sum + f.fold, 0) / 11;
+  foldSlider.value = Math.round(avg * 100);
+}
+function foldOne(f) {
+  if (!f || !f.parent || f.fold > 0.5 || f.parent.fold <= 0.99) return false;
+  foldAnims.push({ f, from: f.fold, to: 1, t0: performance.now(), dur: 620 });
+  return true;
+}
+function nextAsmFace() {
+  return asmOrder.find(f => f.parent && f.fold < 0.5 && f.parent.fold > 0.99);
+}
+document.getElementById("asmNext").onclick = () => foldOne(nextAsmFace());
+document.getElementById("asmReset").onclick = () => {
+  clearInterval(asmTimer); foldAnims = [];
+  asmOrder.forEach(f => { if (f.parent) f.fold = 0; });
+  updateAsmUI(); draw();
+};
+document.getElementById("asmAuto").onclick = () => {
+  clearInterval(asmTimer);
+  asmTimer = setInterval(() => {
+    if (!foldOne(nextAsmFace())) clearInterval(asmTimer);
+  }, 480);
+};
+foldSlider.addEventListener("input", () => {
+  clearInterval(asmTimer); foldAnims = [];
+  const t = foldSlider.value / 100;
+  asmOrder.forEach(f => { if (f.parent) f.fold = t; });
+  updateAsmUI(); draw();
+});
+function setMode(m) {
+  mode = m;
+  stage.style.display = m === "flat" ? "none" : "";
+  flat.classList.toggle("show", m === "flat");
+  asmPanel.classList.toggle("show", m === "asm");
+  chipsEl.style.display = m === "3d" ? "" : "none";
+  hint.textContent = m === "asm"
+    ? "组装模式：点粉色闪烁的月份面，一块一块拼成十二面体；也可以拖动滑杆整体折叠，拖动画面旋转查看"
+    : "鼠标拖动旋转日历 · 点一个月份面，弹出磨砂玻璃日历 · 也可以用上面的按钮切换月份";
+  v3.classList.toggle("active", m === "3d");
+  vA.classList.toggle("active", m === "asm");
+  vF.classList.toggle("active", m === "flat");
+  if (m === "asm") {
+    clearInterval(asmTimer); foldAnims = [];
+    asmOrder.forEach(f => { if (f.parent) f.fold = 0; });
+    animateTo(22*Math.PI/180, 24*Math.PI/180, 0);
+    updateAsmUI();
+  } else {
+    asmOrder.forEach(f => { f.fold = 1; });
+  }
+  resize();
+}
+v3.onclick = () => setMode("3d");
+vA.onclick = () => setMode("asm");
+vF.onclick = () => setMode("flat");
+
+/* ---------- main loop ---------- */
+let last = performance.now();
+function tick(now) {
+  const dt = Math.min(50, now - last); last = now;
+  if (anim) {
+    const t = Math.min(1, (now - anim.t0) / anim.dur);
+    const e = 1 - Math.pow(1 - t, 3);
+    [az, el, roll] = anim.from.map((v, i) => v + (anim.to[i] - v) * e);
+    if (t >= 1) anim = null;
+    draw();
+  }
+  if (foldAnims.length) {
+    foldAnims = foldAnims.filter(a => {
+      const t = Math.min(1, (now - a.t0) / a.dur);
+      const e = 1 - Math.pow(1 - t, 3);
+      a.f.fold = a.from + (a.to - a.from) * e;
+      return t < 1;
+    });
+    updateAsmUI(); draw();
+  } else if (!drag && (Math.abs(azVel) > 0.0004 || Math.abs(elVel) > 0.0004)
+             && stage.style.display !== "none") {
+    az += azVel; el = Math.max(-1.35, Math.min(1.35, el + elVel));
+    azVel *= 0.94; elVel *= 0.94; roll *= 0.99;
+    draw();
+  } else if (autoSpin && mode === "3d" && !drag && !anim
+             && !overlay.classList.contains("show")
+             && stage.style.display !== "none") {
+    az -= dt * 0.00007; roll *= 0.995;
+    draw();
+  } else if (mode === "asm" && !asmComplete() && !drag) {
+    draw();   // keep the available-face pulse alive
+  }
+  requestAnimationFrame(tick);
+}
+resize();
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
