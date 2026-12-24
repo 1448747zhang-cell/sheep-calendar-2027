@@ -170,12 +170,12 @@
     <circle cx="40" cy="73" r="5" fill="#f8c3d4"/><circle cx="79" cy="73" r="5" fill="#f8c3d4"/>
   </svg>
   <h1>2027 小羊日历</h1>
-  <div class="sub">十二面体纸日历 · 网页版 — 鼠标拖动旋转，切换月份，点击弹出日历，还能自己组装</div>
+  <div class="sub">十二面体纸日历 </div>
 </header>
 
 <div class="toolbar">
   <button id="view3d" class="active">3D 查看</button>
-  <button id="viewAsm">组装模式</button>
+  <button id="viewAsm">拼装模式</button>
   <button id="viewFlat">平面查看</button>
   <button id="prevBtn">‹ 上一月</button>
   <button id="nextBtn">下一月 ›</button>
@@ -193,7 +193,7 @@
 </div>
 <div id="stage"><canvas id="gl"></canvas></div>
 <div id="flat"></div>
-<div class="hint" id="hint">拖动可以旋转日历 · 点一个月份面，弹出磨砂玻璃日历 · 也可以用上面的按钮切换月份</div>
+<div class="hint" id="hint">磨砂玻璃日历</div>
 
 <div id="overlay2" style="position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(90,70,55,.18)">
   <div class="glass list-panel">
@@ -219,7 +219,7 @@
     <div class="editor">
       <h3 id="selTitle">点一个日期</h3>
       <div class="info" id="selInfo">可以给这天写备注，并添加提醒</div>
-      <textarea id="noteText" placeholder="写点备注，比如：妈妈生日，订蛋糕…"></textarea>
+      <textarea id="noteText" placeholder="备注"></textarea>
       <div class="row">
         <label>提醒时间 <input type="time" id="remTime" value="09:00"></label>
         <select id="remAdvance">
