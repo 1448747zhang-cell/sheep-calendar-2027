@@ -38,7 +38,29 @@
            max-width: 860px; margin: 12px auto 0; padding: 0 14px; }
   .chip { padding: 6px 13px; font-size: 13px; }
   .chip.active { background: #e58aa5; border-color: #e58aa5; color: #fff; font-weight: 600; }
-  #stage { position: relative; max-width: 980px; margin: 4px auto 0; padding: 0 12px; }
+  #stage { position: relative; max-width: 980px; margin: 4px auto 0; padding: 0 12px; overflow: hidden; }
+  .decor { position: absolute; pointer-events: none; z-index: 3; }
+  .decor-sheep { width: clamp(86px, 15vw, 168px); bottom: 4%; opacity: .96;
+    filter: drop-shadow(0 10px 14px rgba(140,110,85,.18)); }
+  .decor-sheep.left { left: 1.5%; animation: bob 3.6s ease-in-out infinite; }
+  .decor-sheep.right { right: 1.5%; transform: scaleX(-1);
+    animation: bobR 4.2s ease-in-out infinite; }
+  @keyframes bob { 0%,100% { transform: translateY(0) rotate(-1deg); }
+                   50% { transform: translateY(-9px) rotate(1deg); } }
+  @keyframes bobR { 0%,100% { transform: scaleX(-1) translateY(0) rotate(-1deg); }
+                    50% { transform: scaleX(-1) translateY(-8px) rotate(1deg); } }
+  .decor-cloud { width: clamp(110px, 18vw, 210px); top: 2%; opacity: .85;
+    animation: drift 9s ease-in-out infinite; }
+  .decor-cloud.c1 { left: 4%; }
+  .decor-cloud.c2 { right: 5%; top: 9%; animation-delay: -4s; }
+  @keyframes drift { 0%,100% { transform: translateX(0); }
+                     50% { transform: translateX(16px); } }
+  .decor-grass { left: 0; right: 0; bottom: 0; height: 54px; opacity: .9; }
+  .decor-hoof { font-size: 20px; opacity: .16; transform: rotate(-18deg); }
+  @media (max-width: 640px) {
+    .decor-sheep { width: 78px; bottom: 7%; }
+    .decor-cloud { width: 96px; }
+  }
   #gl { display: block; width: 100%; height: min(64vh, 640px); min-height: 420px;
         cursor: grab; touch-action: none; }
   #gl.dragging { cursor: grabbing; }
@@ -191,7 +213,84 @@
   <button id="asmAuto">自动组装</button>
   <button id="asmReset">拆开重拼</button>
 </div>
-<div id="stage"><canvas id="gl"></canvas></div>
+<div id="stage">
+  <div class="decor decor-cloud c1"><svg viewBox="0 0 220 90" aria-hidden="true">
+  <g fill="#ffffff" opacity=".92">
+    <circle cx="48" cy="58" r="26"/><circle cx="84" cy="42" r="32"/>
+    <circle cx="124" cy="38" r="36"/><circle cx="162" cy="52" r="28"/>
+    <rect x="34" y="52" width="150" height="30" rx="15"/>
+  </g>
+  <circle cx="92" cy="58" r="4" fill="#f4b8cb"/><circle cx="132" cy="52" r="4" fill="#f4b8cb"/>
+</svg></div>
+  <div class="decor decor-cloud c2"><svg viewBox="0 0 220 90" aria-hidden="true">
+  <g fill="#ffffff" opacity=".92">
+    <circle cx="48" cy="58" r="26"/><circle cx="84" cy="42" r="32"/>
+    <circle cx="124" cy="38" r="36"/><circle cx="162" cy="52" r="28"/>
+    <rect x="34" y="52" width="150" height="30" rx="15"/>
+  </g>
+  <circle cx="92" cy="58" r="4" fill="#f4b8cb"/><circle cx="132" cy="52" r="4" fill="#f4b8cb"/>
+</svg></div>
+  <div class="decor decor-hoof" style="left:16%;top:20%">🐾</div>
+  <div class="decor decor-hoof" style="right:15%;top:30%;transform:rotate(16deg)">🐾</div>
+  <div class="decor decor-hoof" style="left:22%;bottom:18%">🐾</div>
+  <canvas id="gl"></canvas>
+  <div class="decor decor-grass"><svg viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true" style="width:100%;height:100%">
+  <path d="M0 60 L0 38 Q150 18 300 34 T600 30 T900 36 T1200 28 L1200 60 Z" fill="#bfe3c0"/>
+  <g stroke="#7fb98a" stroke-width="4" stroke-linecap="round">
+    <path d="M90 52 q-4 -18 -12 -24 M104 52 q2 -20 12 -28 M330 50 q-4 -18 -12 -24
+             M346 50 q2 -20 12 -28 M640 52 q-4 -18 -12 -24 M656 52 q2 -20 12 -28
+             M950 50 q-4 -18 -12 -24 M966 50 q2 -20 12 -28"/>
+  </g>
+  <g><circle cx="210" cy="38" r="6" fill="#f4b8cb"/><circle cx="520" cy="34" r="6" fill="#f9d976"/>
+     <circle cx="790" cy="40" r="6" fill="#f4b8cb"/><circle cx="1080" cy="34" r="6" fill="#c3b2e8"/></g>
+</svg></div>
+  <div class="decor decor-sheep left"><svg viewBox="0 0 220 170" aria-hidden="true">
+  <g stroke="#8a6a52" stroke-width="7" stroke-linecap="round">
+    <line x1="72" y1="118" x2="68" y2="152"/><line x1="104" y1="122" x2="102" y2="154"/>
+    <line x1="140" y1="120" x2="144" y2="152"/><line x1="166" y1="112" x2="174" y2="146"/>
+  </g>
+  <g fill="#fffdf8" stroke="#e3d5c6" stroke-width="3">
+    <circle cx="58" cy="88" r="30"/><circle cx="88" cy="66" r="34"/>
+    <circle cx="124" cy="60" r="36"/><circle cx="156" cy="76" r="32"/>
+    <circle cx="104" cy="94" r="34"/><circle cx="140" cy="98" r="30"/>
+  </g>
+  <ellipse cx="188" cy="66" rx="17" ry="10" fill="#f4b8cb" transform="rotate(28 188 66)"/>
+  <path d="M168 38 q22 -18 30 2 q6 16 -10 20 q-14 3 -16 -10" fill="none"
+        stroke="#d9b48f" stroke-width="8" stroke-linecap="round"/>
+  <ellipse cx="182" cy="72" rx="24" ry="27" fill="#fff6ea" stroke="#e3d5c6" stroke-width="3"/>
+  <g fill="#fffdf8" stroke="#e3d5c6" stroke-width="3">
+    <circle cx="164" cy="50" r="13"/><circle cx="182" cy="42" r="15"/><circle cx="198" cy="52" r="12"/>
+  </g>
+  <path d="M172 74 q4 4 8 0 M188 74 q4 4 8 0" fill="none" stroke="#7a5c48"
+        stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M180 86 q4 4 8 0" fill="none" stroke="#7a5c48" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="168" cy="84" r="5" fill="#f8c3d4"/><circle cx="198" cy="84" r="5" fill="#f8c3d4"/>
+  <circle cx="184" cy="104" r="8" fill="#f2c14e" stroke="#d9a441" stroke-width="2"/>
+</svg></div>
+  <div class="decor decor-sheep right"><svg viewBox="0 0 220 170" aria-hidden="true">
+  <g stroke="#8a6a52" stroke-width="7" stroke-linecap="round">
+    <line x1="72" y1="118" x2="68" y2="152"/><line x1="104" y1="122" x2="102" y2="154"/>
+    <line x1="140" y1="120" x2="144" y2="152"/><line x1="166" y1="112" x2="174" y2="146"/>
+  </g>
+  <g fill="#fffdf8" stroke="#e3d5c6" stroke-width="3">
+    <circle cx="58" cy="88" r="30"/><circle cx="88" cy="66" r="34"/>
+    <circle cx="124" cy="60" r="36"/><circle cx="156" cy="76" r="32"/>
+    <circle cx="104" cy="94" r="34"/><circle cx="140" cy="98" r="30"/>
+  </g>
+  <ellipse cx="188" cy="66" rx="17" ry="10" fill="#f4b8cb" transform="rotate(28 188 66)"/>
+  <path d="M168 38 q22 -18 30 2 q6 16 -10 20 q-14 3 -16 -10" fill="none"
+        stroke="#d9b48f" stroke-width="8" stroke-linecap="round"/>
+  <ellipse cx="182" cy="72" rx="24" ry="27" fill="#fff6ea" stroke="#e3d5c6" stroke-width="3"/>
+  <g fill="#fffdf8" stroke="#e3d5c6" stroke-width="3">
+    <circle cx="164" cy="50" r="13"/><circle cx="182" cy="42" r="15"/><circle cx="198" cy="52" r="12"/>
+  </g>
+  <path d="M172 74 q4 4 8 0 M188 74 q4 4 8 0" fill="none" stroke="#7a5c48"
+        stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M180 86 q4 4 8 0" fill="none" stroke="#7a5c48" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="168" cy="84" r="5" fill="#f8c3d4"/><circle cx="198" cy="84" r="5" fill="#f8c3d4"/>
+  <circle cx="184" cy="104" r="8" fill="#f2c14e" stroke="#d9a441" stroke-width="2"/>
+</svg></div>
+</div>
 <div id="flat"></div>
 <div class="hint" id="hint">磨砂玻璃日历</div>
 
